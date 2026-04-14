@@ -8,7 +8,7 @@ from mqtt_local import config
 
 # ── Hardware ──────────────────────────────────────────────────────────────────
 d = dht.DHT22(machine.Pin(15))
-relay_pin = machine.Pin(16, machine.Pin.OUT, value=0)
+relay_pin = machine.Pin(16, machine.Pin.OUT, value=1)
 led_pin = machine.Pin('LED', machine.Pin.OUT, value=0)
 
 # ── Device ID (MAC sin separadores) ──────────────────────────────────────────
@@ -19,7 +19,7 @@ print("Device ID:", ID)
 
 # ── Parámetros no volátiles (JSON en flash) ───────────────────────────────────
 PARAMS_FILE = "params.json"
-DEFAULTS = {'setpoint': '25.0', 'periodo': '20', 'modo': 'manual', 'rele': '0'}
+DEFAULTS = {'setpoint': '25.0', 'periodo': '20', 'modo': 'manual', 'rele': '1'}
 
 def load_params():
     p = {k: v for k, v in DEFAULTS.items()}
@@ -145,7 +145,7 @@ async def relay_task():
     while True:
         if params['modo'] == 'auto':
             on = state['temperatura'] > float(params['setpoint'])
-            relay_pin(1 if on else 0)
+            relay_pin(0 if on else 1)
         await asyncio.sleep(1)
 
 async def blink_task():
