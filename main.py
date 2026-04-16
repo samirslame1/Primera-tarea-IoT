@@ -6,18 +6,18 @@ import ubinascii
 from mqtt_as import MQTTClient
 from mqtt_local import config
 
-# ── Hardware ──────────────────────────────────────────────────────────────────
+# hardware
 d = dht.DHT22(machine.Pin(15))
 relay_pin = machine.Pin(16, machine.Pin.OUT, value=1)
 led_pin = machine.Pin('LED', machine.Pin.OUT, value=0)
 
-# ── Device ID (MAC sin separadores) ──────────────────────────────────────────
+# id del dispositivo usando la mac
 wlan = network.WLAN(network.STA_IF)
 wlan.active(True)
 ID = ubinascii.hexlify(wlan.config("mac")).decode()
 print("Device ID:", ID)
 
-# ── Parámetros no volátiles (JSON en flash) ───────────────────────────────────
+# parametros guardados en flash
 PARAMS_FILE = "params.json"
 DEFAULTS = {'setpoint': '25.0', 'periodo': '20', 'modo': 'manual', 'rele': '1'}
 
@@ -40,11 +40,11 @@ def save_param(key, value):
 params = load_params()
 print("Params:", params)
 
-# ── Estado en memoria ─────────────────────────────────────────────────────────
+# estado en memoria
 state = {'temperatura': 0.0, 'humedad': 0.0}
 blink_event = asyncio.Event()
 
-# ── Tópicos ───────────────────────────────────────────────────────────────────
+# topicos a los que nos suscribimos
 TOPICS = [
     f'{ID}/setpoint',
     f'{ID}/periodo',
@@ -53,9 +53,9 @@ TOPICS = [
     f'{ID}/rele',
 ]
 
-# ── Tareas ────────────────────────────────────────────────────────────────────
+# tareas
 async def connection_task(client):
-    """Re-suscribe a los tópicos cada vez que se (re)conecta al broker."""
+    # se suscribe cada vez que se reconecta
     while True:
         await client.up.wait()
         client.up.clear()
@@ -64,7 +64,6 @@ async def connection_task(client):
         print("Suscripto a", TOPICS)
 
 async def messages_task(client):
-    """Procesa mensajes entrantes desde la queue (patrón evento)."""
     async for topic, msg, retained in client.queue:
         try:
             t = topic.decode()
@@ -117,7 +116,6 @@ async def messages_task(client):
             print("ERROR en messages_task:", e)
 
 async def publish_task(client):
-    """Publica JSON con todos los parámetros periódicamente."""
     while True:
         try:
             d.measure()
@@ -141,7 +139,6 @@ async def publish_task(client):
         await asyncio.sleep(int(params['periodo']))
 
 async def relay_task():
-    """Modo automático: activa el relé si temperatura > setpoint."""
     while True:
         if params['modo'] == 'auto':
             on = state['temperatura'] > float(params['setpoint'])
@@ -149,7 +146,6 @@ async def relay_task():
         await asyncio.sleep(1)
 
 async def blink_task():
-    """Destella el LED ~5 s al recibir la orden 'destello'."""
     while True:
         await blink_event.wait()
         blink_event.clear()
@@ -162,7 +158,7 @@ async def blink_task():
         print("blink_task: destello terminado")
 
 async def main(client):
-    # Restaurar estado del relé desde flash
+    # restaura el estado del rele al arrancar
     if params['modo'] == 'manual':
         relay_pin(int(params['rele']))
 
@@ -173,8 +169,8 @@ async def main(client):
     asyncio.create_task(blink_task())
     await publish_task(client)
 
-# ── Configuración MQTT ────────────────────────────────────────────────────────
-config['queue_len'] = 20   # habilita modo evento (client.up / client.queue)
+# config mqtt
+config['queue_len'] = 20   # necesario para usar client.queue
 config['ssl'] = True
 
 MQTTClient.DEBUG = True
